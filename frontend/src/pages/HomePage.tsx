@@ -1,43 +1,197 @@
-import { FormEvent, useState } from 'react';
-import { ArrowRight, Check, LoaderCircle, Plus, Sparkles, Target, UploadCloud } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { coursesApi } from '../api';
+import { useState } from 'react';
+import { ArrowRight, BookOpenCheck, FileUp, ListChecks, Plus, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { coursesApi, errorMessage, systemApi } from '../api';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { CourseCard } from '../components/CourseCard';
-import { EmptyState, LoadingState, Notice } from '../components/States';
-import { useCourses } from '../hooks/useCourses';
-import type { Course } from '../types';
+import { Banner, ErrorState, LoadingState } from '../components/Feedback';
+import { MasteryBar, MasteryLegend, StatusBadge } from '../components/Mastery';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useResource } from '../hooks/useResource';
+import { useCourses } from '../lib/courses';
+import { greeting, learnPath, plural } from '../lib/format';
+import { useHealth } from '../lib/health';
+import type { CourseSummary, MasterySummary } from '../types';
 
 export function HomePage() {
-  const { courses, dashboard, loading, error, setError, refresh } = useCourses();
-  const [files, setFiles] = useState<File[]>([]); const [title, setTitle] = useState(''); const [busy, setBusy] = useState(false); const [message, setMessage] = useState('');
-  const navigate = useNavigate();
-  const readyCount = courses.filter((course) => course.status === 'ready').length;
-  const conceptsCount = dashboard?.courses.reduce((sum, course) => sum + (course.concepts_count || 0), 0) ?? 0;
-  async function upload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(''); setMessage('');
-    if (!files.length) { setError('Choose at least one PDF to get started.'); return; }
-    const form = new FormData(); files.forEach((file) => form.append('files', file)); if (title.trim()) form.append('title', title.trim());
-    setBusy(true);
-    try { const course = await coursesApi.upload(form); setFiles([]); setTitle(''); setMessage('Course uploaded and analyzed successfully.'); await refresh(); navigate(`/courses/${course.id}`); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Upload failed. Please try again.'); }
-    finally { setBusy(false); }
+  useDocumentTitle('Home');
+  const { courses, loading, error, refresh } = useCourses();
+  const { health } = useHealth();
+  const dashboard = useResource('dashboard', systemApi.dashboard);
+  const [toDelete, setToDelete] = useState<CourseSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
+  async function confirmDelete() {
+    if (!toDelete) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await coursesApi.remove(toDelete.id);
+      setToDelete(null);
+      await refresh();
+      dashboard.reload();
+    } catch (cause) {
+      setDeleteError(errorMessage(cause, 'Could not delete the course.'));
+    } finally {
+      setDeleting(false);
+    }
   }
-  async function remove(course: Course) { if (!window.confirm(`Delete “${course.title}” and its study data?`)) return; try { await coursesApi.remove(course.id); await refresh(); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not delete the course.'); } }
-  return <>
-    <section className="welcome-row"><div><div className="eyebrow"><Sparkles size={14} /> YOUR NEXT BIG IDEA STARTS HERE</div><h1>Make learning <span>click.</span></h1><p className="intro">Turn your course materials into a clear, personal path to understanding.</p></div><div className="date-chip"><i className="date-dot" /> Your learning journey</div></section>
-    <section className="stats-grid" aria-label="Learning overview"><Stat icon={<BookOpenIcon />} label="Your courses" value={courses.length} tone="lavender" /><Stat icon={<Check size={18} />} label="Ready to study" value={readyCount} tone="mint" /><Stat icon={<Target size={18} />} label="Concepts mapped" value={conceptsCount} tone="peach" /></section>
-    {error && <Notice error>{error}</Notice>}{message && <Notice>{message}</Notice>}
-    <section className="section-block" id="courses"><div className="section-heading"><div><span className="eyebrow">YOUR LIBRARY</span><h2>Pick up where you left off</h2></div><span className="count-pill">{courses.length} {courses.length === 1 ? 'course' : 'courses'}</span></div>
-      {loading ? <LoadingState label="Loading your courses…" /> : courses.length ? <div className="course-grid">{courses.map((course, index) => <CourseCard key={course.id} course={course} index={index} onDelete={(item) => void remove(item)} />)}</div> : <EmptyState title="Your library starts here">Upload a course PDF and ExamPilot will turn it into a structured knowledge map.</EmptyState>}
-    </section>
-    <section className="upload-panel"><div className="upload-intro"><span className="upload-icon"><UploadCloud size={22} /></span><div><span className="eyebrow">ADD SOMETHING NEW</span><h2>Bring your course materials</h2><p>Upload text-based or scanned PDFs. We’ll organize concepts so you can focus on learning.</p></div></div>
-      <form onSubmit={(event) => void upload(event)} className="upload-form"><label className="field-label" htmlFor="course-title">Course name <span>OPTIONAL</span></label><input id="course-title" className="text-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Introduction to Biology" maxLength={160} />
-        <label className="drop-zone" htmlFor="course-files"><UploadCloud size={23} /><strong>{files.length ? `${files.length} PDF${files.length === 1 ? '' : 's'} selected` : 'Choose course PDFs'}</strong><span>PDF files · multiple files supported</span><input id="course-files" type="file" accept="application/pdf,.pdf" multiple onChange={(event) => setFiles(Array.from(event.target.files ?? []))} /></label>
-        {files.length > 0 && <ul className="selected-files" aria-label="Selected files">{files.map((file) => <li key={`${file.name}-${file.size}`}>{file.name}</li>)}</ul>}
-        <button className="button button-primary upload-submit" disabled={busy || !files.length}>{busy ? <><LoaderCircle size={17} className="spin" /> Analyzing materials…</> : <><Plus size={17} /> Create learning space</>}</button>
-      </form>
-    </section><footer className="page-footer">Built for curious minds <span>·</span> Understand · Test · Improve</footer>
-  </>;
+
+  if (loading) return <LoadingState label="Loading your courses…" />;
+  if (error && courses.length === 0) return <ErrorState title="Can’t load your courses" message={error} onRetry={() => void refresh()} />;
+
+  const ready = courses.filter((course) => course.status === 'ready');
+  const total = ready.reduce(
+    (sum, course) => {
+      for (const key of ['established', 'uncertain', 'misconception', 'not_assessed', 'total'] as const) {
+        sum[key] += course.mastery_summary[key];
+      }
+      return sum;
+    },
+    { established: 0, uncertain: 0, misconception: 0, not_assessed: 0, total: 0 } as MasterySummary,
+  );
+  const nextUp = dashboard.data?.next_up ?? [];
+  const quizzesTaken = (dashboard.data?.courses ?? []).reduce((sum, c) => sum + c.exams_count + c.checks_count, 0);
+
+  return (
+    <>
+      <header className="page-header">
+        <div>
+          <h1>{courses.length ? `${greeting()}.` : 'Welcome to ExamPilot'}</h1>
+          <p className="lead">
+            {courses.length
+              ? 'Pick up where you left off, or add new course material.'
+              : 'Turn your course PDFs into a map of what to learn, then test yourself until it sticks.'}
+          </p>
+        </div>
+        {courses.length > 0 && (
+          <Link to="/new" className="button button-primary">
+            <Plus size={18} /> New course
+          </Link>
+        )}
+      </header>
+
+      {health?.demo_mode && (
+        <Banner tone="warning">
+          <strong>Demo mode.</strong> No AI key is configured, so questions and lessons are built from your PDF text only. Add{' '}
+          <code>GROQ_API_KEY</code> or <code>OPENAI_API_KEY</code> to <code>backend/.env</code> and restart the backend for the
+          full experience.
+        </Banner>
+      )}
+
+      {courses.length === 0 ? (
+        <Onboarding />
+      ) : (
+        <>
+          <section className="overview" aria-label="Your progress">
+            <div className="overview-main">
+              <div className="overview-numbers">
+                <div>
+                  <strong>{total.established}</strong>
+                  <span>of {plural(total.total, 'concept')} understood</span>
+                </div>
+                <div>
+                  <strong>{ready.length}</strong>
+                  <span>{ready.length === 1 ? 'course' : 'courses'} ready</span>
+                </div>
+                <div>
+                  <strong>{quizzesTaken}</strong>
+                  <span>{quizzesTaken === 1 ? 'quiz' : 'quizzes'} taken</span>
+                </div>
+              </div>
+              <MasteryBar summary={total} />
+              <MasteryLegend summary={total} />
+            </div>
+
+            <div className="next-up">
+              <h2>
+                <Sparkles size={18} /> Study next
+              </h2>
+              {nextUp.length === 0 ? (
+                <p className="muted">
+                  {total.total > 0 && total.established === total.total
+                    ? 'Every concept is understood. Take a practice exam to keep it fresh.'
+                    : 'Take a knowledge check in a course to get suggestions here.'}
+                </p>
+              ) : (
+                <ul className="next-up-list">
+                  {nextUp.slice(0, 4).map((item) => (
+                    <li key={`${item.course_id}-${item.concept_id}`}>
+                      <Link to={learnPath(item.course_id, item.concept_id)} className="next-up-item">
+                        <div>
+                          <strong>{item.concept_id}</strong>
+                          <span>{item.course_title}</span>
+                        </div>
+                        <StatusBadge status={item.status} />
+                        <ArrowRight size={16} className="next-up-arrow" aria-hidden="true" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+
+          <section className="section" aria-labelledby="courses-heading">
+            <div className="section-header">
+              <h2 id="courses-heading">Courses</h2>
+              <span className="muted">{plural(courses.length, 'course')}</span>
+            </div>
+            {deleteError && <Banner tone="error">{deleteError}</Banner>}
+            <div className="course-grid">
+              {courses.map((course) => (
+                <CourseCard key={course.id} course={course} onDelete={setToDelete} />
+              ))}
+              <Link to="/new" className="course-card course-card-add">
+                <Plus size={22} />
+                <span>Add a course</span>
+              </Link>
+            </div>
+          </section>
+        </>
+      )}
+
+      <ConfirmDialog
+        open={toDelete !== null}
+        title="Delete this course?"
+        confirmLabel="Delete course"
+        danger
+        busy={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setToDelete(null)}
+      >
+        <p>
+          “{toDelete?.title}” will be removed with its PDFs, quiz results and progress. This can’t be undone.
+        </p>
+      </ConfirmDialog>
+    </>
+  );
 }
-function Stat({ icon, label, value, tone }: { icon: React.ReactNode; label: string; value: number; tone: string }) { return <div className="stat-card"><span className={`stat-icon ${tone}`}>{icon}</span><div><span className="stat-value">{value}</span><span className="stat-label">{label}</span></div></div>; }
-function BookOpenIcon() { return <Sparkles size={18} />; }
+
+function Onboarding() {
+  const steps = [
+    { icon: <FileUp size={20} />, title: 'Upload your course', text: 'Add the PDFs from your class: slides, notes or handouts.' },
+    { icon: <ListChecks size={20} />, title: 'Check what you know', text: 'A short quiz shows which concepts you understand and which you don’t.' },
+    { icon: <BookOpenCheck size={20} />, title: 'Learn the gaps', text: 'Guided lessons and practice exams focus on what you got wrong.' },
+  ];
+  return (
+    <section className="onboarding">
+      <ol className="steps">
+        {steps.map((step, index) => (
+          <li key={step.title}>
+            <span className="step-icon">{step.icon}</span>
+            <div>
+              <span className="step-number">Step {index + 1}</span>
+              <h3>{step.title}</h3>
+              <p>{step.text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <Link to="/new" className="button button-primary button-lg">
+        <Plus size={18} /> Add your first course
+      </Link>
+    </section>
+  );
+}

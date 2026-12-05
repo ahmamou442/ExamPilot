@@ -1,33 +1,61 @@
-import json
-
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.core.config import DEMO_MODE
+from app.core.config import AI_ENABLED, DEMO_MODE, LLM_PROVIDER, MODEL
 from app.db.session import get_db
-from app.models.models import Course, Exam, Mastery
+from app.models.models import Course, Diagnostic, Exam
+from app.services.concepts import concept_id, flatten_concepts, load_knowledge
+from app.services.mastery_service import mastery_map, summarize
 
 router = APIRouter(tags=["dashboard"])
+
+STATUS_ORDER = {"misconception": 0, "uncertain": 1, "not_assessed": 2}
+
+
+def ai_status():
+    return {
+        "status": "ok",
+        "demo_mode": DEMO_MODE,
+        "ai_enabled": AI_ENABLED,
+        "provider": LLM_PROVIDER if AI_ENABLED else None,
+        "model": MODEL if AI_ENABLED else None,
+    }
+
+
+@router.get("/health")
+def health():
+    return ai_status()
 
 
 @router.get("/dashboard")
 def dashboard(db: Session = Depends(get_db)):
-    """Return course progress summaries used by the home workspace."""
-    courses = db.query(Course).order_by(Course.created_at.desc()).all()
+    """Progress across all courses, plus the concepts worth studying next."""
     rows = []
-    for course in courses:
-        try:
-            knowledge = json.loads(course.knowledge_json or "{}")
-        except (TypeError, ValueError):
-            knowledge = {}
-        mastery = db.query(Mastery).filter_by(course_id=course.id).all()
-        exams_count = db.query(Exam).filter_by(course_id=course.id, status="graded").count()
+    next_up = []
+    for course in db.query(Course).order_by(Course.created_at.desc()).all():
+        concepts = flatten_concepts(load_knowledge(course))
+        ids = [concept_id(c) for c in concepts]
+        mastery = mastery_map(db, course.id)
         rows.append({
             "id": course.id,
             "title": course.title,
             "status": course.status,
-            "concepts_count": sum(len(chapter.get("concepts", [])) for chapter in knowledge.get("chapters", []) if isinstance(chapter, dict)),
-            "mastery": [{"concept_id": row.concept_id, "status": row.status} for row in mastery],
-            "exams_count": exams_count,
+            "concepts_count": len(ids),
+            "mastery_summary": summarize(ids, mastery),
+            "exams_count": db.query(Exam).filter_by(course_id=course.id, status="graded").count(),
+            "checks_count": db.query(Diagnostic).filter_by(course_id=course.id, status="completed").count(),
         })
-    return {"courses": rows, "demo_mode": DEMO_MODE}
+        for concept in concepts:
+            status = mastery.get(concept_id(concept), {}).get("status", "not_assessed")
+            if status in STATUS_ORDER:
+                next_up.append({
+                    "course_id": course.id,
+                    "course_title": course.title,
+                    "concept_id": concept_id(concept),
+                    "definition": concept.get("definition", ""),
+                    "status": status,
+                })
+
+    # Wrong answers first, then shaky ones, then untouched concepts.
+    next_up.sort(key=lambda item: STATUS_ORDER[item["status"]])
+    return {**ai_status(), "courses": rows, "next_up": next_up[:5]}

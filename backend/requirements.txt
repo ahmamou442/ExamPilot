@@ -1,13 +1,17 @@
-fastapi>=0.115
+fastapi>=0.115,<1
+# fastapi needs opentelemetry-api; version 1.46 breaks every request (get_logger error).
+opentelemetry-api<1.46
 uvicorn[standard]>=0.30
 python-multipart>=0.0.9
-pydantic>=2.8
-SQLAlchemy>=2.0
-PyMuPDF>=1.24
+pydantic>=2.8,<3
+SQLAlchemy>=2.0,<3
+PyMuPDF>=1.24.3
 faiss-cpu>=1.8
 numpy>=1.26
 openai>=1.50
-openai-agents>=0.2
+# OpenAI Agents SDK: the Analyst, Tutor and Coach are SDK agents (app/agents/runner.py).
+openai-agents>=0.26
 python-dotenv>=1.0
+# Optional OCR for scanned PDFs (also needs the Tesseract program installed).
 Pillow>=10.0
 pytesseract>=0.3.10

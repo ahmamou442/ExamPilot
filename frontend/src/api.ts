@@ -1,171 +1,115 @@
-
 import type {
   Assessment,
+  CheckResult,
   Course,
+  CourseSummary,
   Dashboard,
+  Health,
   QuizResult,
+  StudyPlan,
   TeachingSession,
 } from './types';
 
-const BASE_URL = (
-  import.meta.env.VITE_API_URL || 'http://localhost:8000/api'
-).replace(/\/$/, '');
+// "/api" goes through the Vite proxy in development (see vite.config.ts).
+const BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 
-export const json = (
-  value: unknown,
-): Pick<RequestInit, 'body' | 'headers'> => ({
-  body: JSON.stringify(value),
-  headers: { 'Content-Type': 'application/json' },
-});
+/** An error with the HTTP status, so pages can react to 404 and similar. */
+export class ApiError extends Error {
+  status: number;
 
-export async function api<T>(
-  path: string,
-  init: RequestInit = {},
-): Promise<T> {
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function readErrorDetail(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null || !('detail' in body)) return null;
+  const detail = (body as { detail: unknown }).detail;
+  if (typeof detail === 'string') return detail;
+  // FastAPI validation errors are a list of { msg, loc }.
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => (typeof item === 'object' && item && 'msg' in item ? String(item.msg) : String(item)))
+      .join(' ');
+  }
+  return null;
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
-
   try {
-    response = await fetch(
-      `${BASE_URL}${path.startsWith('/') ? path : `/${path}`}`,
-      init,
-    );
-  } catch {
-    throw new Error(
-      'Can’t reach ExamPilot. Check that the backend is running and try again.',
-    );
+    response = await fetch(`${BASE_URL}${path.startsWith('/') ? path : `/${path}`}`, init);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    throw new ApiError('Can’t reach the ExamPilot server. Start the backend, then try again.', 0);
   }
 
   if (!response.ok) {
-    let message = `Request failed (${response.status}).`;
-
+    let message =
+      response.status === 502 || response.status === 504
+        ? 'Can’t reach the ExamPilot server. Start the backend, then try again.'
+        : `Request failed (${response.status}).`;
     try {
-      const body: unknown = await response.json();
-
-      if (
-        typeof body === 'object' &&
-        body !== null &&
-        'detail' in body
-      ) {
-        const detail = (body as { detail: unknown }).detail;
-
-        message =
-          typeof detail === 'string'
-            ? detail
-            : Array.isArray(detail)
-              ? detail.map(String).join(', ')
-              : message;
-      }
+      message = readErrorDetail(await response.json()) ?? message;
     } catch {
-      // Response body was not JSON.
+      // The body was not JSON; keep the default message.
     }
-
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
 
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
-// Course API
-export const coursesApi = {
-  list: () => api<Course[]>('/courses'),
+function post<T>(path: string, body?: unknown): Promise<T> {
+  return api<T>(path, {
+    method: 'POST',
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
 
-  get: (id: string) =>
-    api<Course>(`/courses/${encodeURIComponent(id)}`),
+const id = encodeURIComponent;
 
-  upload: (form: FormData) =>
-    api<Course>('/courses/upload', {
-      method: 'POST',
-      body: form,
-    }),
+export function errorMessage(error: unknown, fallback = 'Something went wrong. Try again.'): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
 
-  remove: (id: string) =>
-    api<{ deleted: boolean }>(
-      `/courses/${encodeURIComponent(id)}`,
-      { method: 'DELETE' },
-    ),
-
+export const systemApi = {
+  health: () => api<Health>('/health'),
   dashboard: () => api<Dashboard>('/dashboard'),
 };
 
-// Assessment API
-export const assessmentApi = {
-  startDiagnostic: (id: string) =>
-    api<Assessment>(
-      `/courses/${encodeURIComponent(id)}/diagnostic`,
-      { method: 'POST' },
-    ),
-
-  getDiagnostic: (id: string) =>
-    api<Assessment>(`/diagnostics/${encodeURIComponent(id)}`),
-
-  answerDiagnostic: (
-    id: string,
-    questionId: string,
-    answer: string,
-  ) =>
-    api<{
-      saved: boolean;
-      completed: boolean;
-      results: QuizResult | null;
-    }>(`/diagnostics/${encodeURIComponent(id)}/answer`, {
-      method: 'POST',
-      ...json({
-        question_id: questionId,
-        answer,
-      }),
-    }),
-
-  createExam: (courseId: string, count = 8) =>
-    api<Assessment>(
-      `/exams/course/${encodeURIComponent(courseId)}`,
-      {
-        method: 'POST',
-        ...json({ count }),
-      },
-    ),
-
-  getExam: (id: string) =>
-    api<Assessment>(`/exams/${encodeURIComponent(id)}`),
-
-  submitExam: (id: string, answers: Record<string, string>) =>
-    api<QuizResult>(
-      `/exams/${encodeURIComponent(id)}/submit`,
-      {
-        method: 'POST',
-        ...json({ answers }),
-      },
-    ),
+export const coursesApi = {
+  list: () => api<CourseSummary[]>('/courses'),
+  get: (courseId: string) => api<Course>(`/courses/${id(courseId)}`),
+  upload: (form: FormData) => api<Course>('/courses/upload', { method: 'POST', body: form }),
+  remove: (courseId: string) => api<{ deleted: boolean }>(`/courses/${id(courseId)}`, { method: 'DELETE' }),
+  createStudyPlan: (courseId: string) => post<StudyPlan>(`/courses/${id(courseId)}/study-plan`),
 };
 
-// Teaching API
+export const assessmentApi = {
+  startDiagnostic: (courseId: string) => post<Assessment>(`/courses/${id(courseId)}/diagnostic`),
+  getDiagnostic: (diagnosticId: string) => api<Assessment>(`/diagnostics/${id(diagnosticId)}`),
+  answerDiagnostic: (diagnosticId: string, questionId: string, answer: string) =>
+    post<{ saved: boolean; completed: boolean; results: QuizResult | null }>(
+      `/diagnostics/${id(diagnosticId)}/answer`,
+      { question_id: questionId, answer },
+    ),
+  createExam: (courseId: string, count = 8) => post<Assessment>(`/exams/course/${id(courseId)}`, { count }),
+  getExam: (examId: string) => api<Assessment>(`/exams/${id(examId)}`),
+  submitExam: (examId: string, answers: Record<string, string>) =>
+    post<QuizResult>(`/exams/${id(examId)}/submit`, { answers }),
+};
+
 export const teachingApi = {
   create: (courseId: string, conceptId: string) =>
-    api<TeachingSession>('/teaching-sessions', {
-      method: 'POST',
-      ...json({
-        course_id: courseId,
-        concept_id: conceptId,
-      }),
-    }),
-
-  advance: (id: string) =>
-    api<TeachingSession>(
-      `/teaching-sessions/${encodeURIComponent(id)}/advance`,
-      { method: 'POST' },
-    ),
-
-  check: (id: string, answer: string) =>
-    api<{ received: boolean; feedback: string }>(
-      `/teaching-sessions/${encodeURIComponent(id)}/check`,
-      {
-        method: 'POST',
-        ...json({
-          answer: { text: answer },
-        }),
-      },
-    ),
+    post<TeachingSession>('/teaching-sessions', { course_id: courseId, concept_id: conceptId }),
+  get: (sessionId: string) => api<TeachingSession>(`/teaching-sessions/${id(sessionId)}`),
+  advance: (sessionId: string) => post<TeachingSession>(`/teaching-sessions/${id(sessionId)}/advance`),
+  answer: (sessionId: string, choice: string) =>
+    post<{ check_result: CheckResult }>(`/teaching-sessions/${id(sessionId)}/check`, { choice }),
+  reflect: (sessionId: string, reflection: string) =>
+    post<{ reflection_saved: boolean }>(`/teaching-sessions/${id(sessionId)}/check`, { reflection }),
 };
