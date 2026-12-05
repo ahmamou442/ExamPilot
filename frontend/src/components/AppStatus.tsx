@@ -18,7 +18,9 @@ export function AiStatusPill() {
     label = `AI on · ${health.provider === 'groq' ? 'Groq' : 'OpenAI'}`;
     title = `Using ${health.model}.`;
   } else if (health) {
-    return null;
+    tone = 'demo';
+    label = 'Demo mode';
+    title = 'No AI key configured. Add OPENAI_API_KEY to backend/.env and restart the backend.';
   }
 
   return (

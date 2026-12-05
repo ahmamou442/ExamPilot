@@ -10,12 +10,14 @@ import { RewardsPanel } from '../components/Rewards';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useResource } from '../hooks/useResource';
 import { useCourses } from '../lib/courses';
+import { useHealth } from '../lib/health';
 import { greeting, learnPath, plural } from '../lib/format';
 import type { CourseSummary, MasterySummary } from '../types';
 
 export function HomePage() {
   useDocumentTitle('Home');
   const { courses, loading, error, refresh } = useCourses();
+  const { health } = useHealth();
   const dashboard = useResource('dashboard', systemApi.dashboard);
   const [toDelete, setToDelete] = useState<CourseSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -71,6 +73,12 @@ export function HomePage() {
         )}
       </header>
 
+      {health?.demo_mode && (
+        <Banner tone="warning">
+          <strong>Demo mode.</strong> No AI key is configured, so questions and lessons are built from your PDF text only. Add{' '}
+          <code>OPENAI_API_KEY</code> to <code>backend/.env</code> and restart the backend for the full experience.
+        </Banner>
+      )}
       {courses.length === 0 ? (
         <Onboarding />
       ) : (

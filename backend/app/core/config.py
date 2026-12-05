@@ -21,7 +21,10 @@ EMBED_MODEL = os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
 
 # Chat model provider: "groq" or "openai".
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "groq" if GROQ_API_KEY else "openai").strip().lower()
+# Prefer OpenAI when its key is available. Groq remains an optional provider,
+# and LLM_PROVIDER can explicitly select either provider.
+DEFAULT_PROVIDER = "openai" if API_KEY else ("groq" if GROQ_API_KEY else "openai")
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", DEFAULT_PROVIDER).strip().lower()
 
 if LLM_PROVIDER == "groq":
     LLM_API_KEY = GROQ_API_KEY

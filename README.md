@@ -74,15 +74,28 @@ python -m pip install -r backend\requirements.txt
 If PowerShell blocks the activation script, run
 `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` and try again.
 
-### 2. OpenAI key
+### 2. OpenAI API key (optional, recommended)
 
-Copy `backend\.env.example` to `backend\.env` and add your OpenAI key:
+Create an API key in the [OpenAI API keys page](https://platform.openai.com/api-keys).
+Open `backend\.env` and add or replace this setting (if that file does not exist yet,
+copy `backend\.env.example` first):
 
 ```env
-OPENAI_API_KEY=sk-...
+OPENAI_API_KEY=your-key-here
+LLM_PROVIDER=openai
 ```
 
-Check that your key works with:
+Restart the backend after saving the file. ExamPilot will use OpenAI for course
+analysis, quizzes, lessons, study plans, and semantic search. The default chat model
+is `gpt-4.1-mini`; change `OPENAI_MODEL` in `backend/.env` if needed.
+
+API usage and billing are separate from ChatGPT. Confirm your $50 balance appears
+under the API organization you use for this key in the [API billing settings](https://platform.openai.com/settings/organization/billing/overview).
+The app never sends your key to the browser; keep it in `backend/.env` and do not commit it.
+
+Without a key ExamPilot runs in **demo mode**: the knowledge map comes from your
+PDF's headings and quizzes use the definitions from your course. To use Groq instead,
+set `GROQ_API_KEY` and `LLM_PROVIDER=groq`. Check that your key works with:
 
 ```powershell
 cd backend
@@ -145,7 +158,7 @@ through the knowledge check, practice exam, lesson, study plan and delete.
 | `GROQ_MODEL` | `openai/gpt-oss-20b` | Groq model |
 | `OPENAI_API_KEY` | | Use OpenAI for AI and embeddings |
 | `OPENAI_MODEL` | `gpt-4.1-mini` | OpenAI chat model |
-| `LLM_PROVIDER` | `groq` if a Groq key is set | `groq` or `openai` |
+| `LLM_PROVIDER` | OpenAI if its key is set; otherwise Groq if its key is set | `groq` or `openai` |
 | `ANALYSIS_CONTEXT_CHARS` | `16000` | Course text per analysis request (lower it if the AI says "too large") |
 | `QUESTION_CONTEXT_CHARS` | `10000` | Course text per quiz or lesson request |
 | `LLM_TIMEOUT` | `90` | Seconds to wait for the AI |
