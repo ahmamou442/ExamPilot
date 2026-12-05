@@ -1,349 +1,190 @@
-# ✦ ExamPilot
+# ExamPilot
 
-**Understand · Test · Improve**
+**Turn your course PDFs into a map of what to learn, find your gaps, and close them.**
 
-ExamPilot is an AI-powered learning workspace that helps students understand their courses, identify knowledge gaps, learn difficult concepts, and evaluate their progress.
+ExamPilot reads the PDFs from a class, builds a knowledge map of its chapters and
+concepts, quizzes you to find what you don't know yet, and teaches those concepts
+with short guided lessons. Every answer updates your progress, so the app always
+knows what you should study next.
 
-## Features
+## What you can do
 
-- **Course Upload:** Upload one or multiple text-based PDF files.
-- **Course Analysis:** Extract course content and generate a structured knowledge map.
-- **Knowledge Diagnosis:** Evaluate what the student understands and identify areas that need improvement.
-- **Personalized Teaching:** Teach concepts through the Motivate → Establish → Connect → Verify methodology.
-- **Exam Generation:** Generate course-based practice examinations.
-- **Automatic Grading:** Evaluate submitted answers and provide results.
-- **Study Recommendations:** Help students prioritize what to review.
+| Feature | What it does |
+|---|---|
+| **Add a course** | Drag and drop up to 10 PDFs. Text is extracted (scanned pages use OCR when Tesseract is installed). |
+| **Knowledge map** | Chapters and concepts with definitions, goals, prerequisites and common mistakes. Search and filter by status. |
+| **Knowledge check** | A short quiz across the whole course. Each answer is saved as you go. |
+| **Practice exam** | 5, 8 or 12 questions that focus on your weak concepts, graded at the end, with a full answer review. |
+| **Guided lessons** | Four steps per concept: why it matters → the core idea → connections → check yourself (graded question). |
+| **Progress** | Every concept is *Understood*, *Shaky*, *Needs work* or *Not started*, based on your recent answers. |
+| **Study plan** | A short, prioritised to-do list built from your results. |
+| **Study next** | The home page suggests the concepts that need the most work, across all courses. |
 
-## Technology Stack
+Also: light and dark theme, keyboard shortcuts in quizzes (A–D or 1–4, Enter, arrows),
+works on phones, and a demo mode that runs without any AI key.
+
+## Tech stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | React, TypeScript |
-| Build Tool | Vite |
-| Styling | Tailwind CSS |
-| Icons | Lucide React |
-| Backend | Python, FastAPI |
-| AI | OpenAI Agents SDK |
-| Validation | Pydantic |
-| Database | SQLAlchemy |
-| PDF Processing | PyMuPDF |
-| Embeddings | OpenAI Embeddings / Local Demo Embeddings |
-| Vector Search | FAISS |
-
-## Project Structure
+| Frontend | React 19, TypeScript, Vite, React Router, lucide icons, react-markdown |
+| Backend | Python, FastAPI, Pydantic, SQLAlchemy (SQLite) |
+| AI | **OpenAI Agents SDK** (3 agents, a `search_course` tool, tracing) on **OpenAI**, or Groq |
+| Search | FAISS with OpenAI embeddings, or a local keyword embedding without a key |
+| PDF | PyMuPDF, optional Tesseract OCR |
 
 ```text
 ExamPilot/
-│
 ├── backend/
 │   ├── app/
-│   │   ├── agents/
-│   │   ├── api/
-│   │   │   └── routes/
-│   │   ├── core/
-│   │   ├── db/
-│   │   ├── models/
-│   │   ├── rag/
-│   │   ├── schemas/
-│   │   └── services/
-│   ├── requirements.txt
-│   └── ...
-│
+│   │   ├── agents/     Agents SDK agents (analyst, tutor, coach), tools and prompts
+│   │   ├── api/        HTTP routes
+│   │   ├── core/       settings and errors
+│   │   ├── db/         database setup
+│   │   ├── models/     database tables
+│   │   ├── rag/        PDF reading, chunking, search
+│   │   ├── schemas/    shapes of AI answers
+│   │   └── services/   app logic (courses, quizzes, lessons, progress)
+│   ├── scripts/check_ai.py   checks your AI key with every agent
+│   └── tests/
 ├── frontend/
-│   ├── src/
-│   ├── public/
-│   ├── package.json
-│   └── ...
-│
-├── docs/
-├── .gitignore
-├── docker-compose.yml
-└── README.md
+│   └── src/
+│       ├── components/  layout and shared UI
+│       ├── hooks/       small React hooks
+│       ├── lib/         shared state and helpers
+│       └── pages/       one file per screen
+└── docs/
 ```
 
-## Prerequisites
+## Setup (Windows / PowerShell)
 
-Install the following:
+You need **Python 3.11+**, **Node.js 20.19+** and **Git**.
 
-- Python 3.11 or newer
-- Node.js and npm
-- Git
-
-Verify your installations:
-
-```powershell
-python --version
-node --version
-npm --version
-git --version
-```
-
-## Installation and Setup
-
-### 1. Clone the repository
-
-```powershell
-git clone <REPOSITORY_URL>
-cd ExamPilot
-```
-
-If you already have the project, simply open a terminal in its root directory.
-
-### 2. Set up the Python virtual environment
+### 1. Backend
 
 From the project root:
 
 ```powershell
 python -m venv .venv
-```
-
-Activate it:
-
-```powershell
 .\.venv\Scripts\Activate.ps1
-```
-
-If PowerShell blocks script execution, use:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-```
-
-Then activate again:
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-Your terminal should now show `(.venv)`.
-
-### 3. Install backend dependencies
-
-Make sure the virtual environment is activated.
-
-```powershell
-python -m pip install --upgrade pip
 python -m pip install -r backend\requirements.txt
 ```
 
-### 4. Configure environment variables
+If PowerShell blocks the activation script, run
+`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` and try again.
 
-Create a `.env` file inside the `backend/` directory if you want to use the OpenAI API.
+### 2. AI key (optional but recommended)
 
-Example:
+Copy `backend\.env.example` to `backend\.env` and add **one** key:
 
 ```env
-OPENAI_API_KEY=your_openai_api_key
-OPENAI_MODEL=gpt-4.1-mini
-OPENAI_EMBEDDING_MODEL=text-embedding-3-small
+# Free: https://console.groq.com/keys
+GROQ_API_KEY=gsk_...
 
-MAX_UPLOAD_MB=30
+# or OpenAI (also improves search)
+OPENAI_API_KEY=sk-...
 ```
 
-**Important:**
-- Replace the API key with your own key.
-- Never commit `.env` or expose API keys in frontend code.
-- Without an API key, the backend can use its local demo embedding and course-analysis fallback.
-- Demo mode is useful for development, but it is not equivalent to full AI functionality.
-
-### 5. Install frontend dependencies
-
-Open a second PowerShell terminal:
-
-```powershell
-cd ExamPilot\frontend
-npm install
-```
-
-If you are already in the project root:
-
-```powershell
-cd frontend
-npm install
-```
-
-## Running ExamPilot
-
-ExamPilot requires two terminals: one for the backend and another for the frontend.
-
-### Terminal 1 — Backend
-
-From the project root:
+Without a key ExamPilot runs in **demo mode**: the knowledge map comes from your
+PDF's headings and quizzes use the definitions from your course. It works, but the
+AI version is much better. Check that your key works with:
 
 ```powershell
 cd backend
+python -m scripts.check_ai
 ```
 
-Activate the virtual environment if it is not already active:
-
-```powershell
-..\.venv\Scripts\Activate.ps1
-```
-
-Start FastAPI:
-
-```powershell
-python -m uvicorn app.main:app --reload
-```
-
-If activation does not work, invoke the virtual environment's Python directly:
-
-```powershell
-& "..\.venv\Scripts\python.exe" -m uvicorn app.main:app --reload
-```
-
-Backend URL:
-
-http://127.0.0.1:8000
-
-API documentation:
-
-http://127.0.0.1:8000/docs
-
-Health check:
-
-http://127.0.0.1:8000/health
-
-### Terminal 2 — Frontend
-
-From the project root:
+### 3. Frontend
 
 ```powershell
 cd frontend
+npm install
 ```
 
-Start the Vite development server:
+## Run
+
+Use two terminals.
+
+**Terminal 1, backend:**
 
 ```powershell
+cd backend
+..\.venv\Scripts\Activate.ps1
+python -m uvicorn app.main:app --reload
+```
+
+**Terminal 2, frontend:**
+
+```powershell
+cd frontend
 npm run dev
 ```
 
-Frontend URL:
+Open **http://localhost:5173**. The frontend forwards `/api` requests to the backend
+on port 8000 (see `frontend/vite.config.ts`), so no CORS setup is needed.
 
-http://localhost:5173
+API docs: http://127.0.0.1:8000/docs
 
-Keep both terminals running while using ExamPilot.
+### With Docker
 
-## Available API Routes
+```powershell
+docker compose up --build
+```
+
+## Tests
+
+```powershell
+.\.venv\Scripts\python -m pip install -r backend\requirements-dev.txt
+.\.venv\Scripts\python -m pytest backend\tests
+cd frontend; npm run build
+```
+
+The backend tests run offline in demo mode: they upload a generated PDF and go
+through the knowledge check, practice exam, lesson, study plan and delete.
+
+## Settings (`backend/.env`)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GROQ_API_KEY` | | Use Groq for AI |
+| `GROQ_MODEL` | `openai/gpt-oss-20b` | Groq model |
+| `OPENAI_API_KEY` | | Use OpenAI for AI and embeddings |
+| `OPENAI_MODEL` | `gpt-4.1-mini` | OpenAI chat model |
+| `LLM_PROVIDER` | `groq` if a Groq key is set | `groq` or `openai` |
+| `ANALYSIS_CONTEXT_CHARS` | `16000` | Course text per analysis request (lower it if the AI says "too large") |
+| `QUESTION_CONTEXT_CHARS` | `10000` | Course text per quiz or lesson request |
+| `LLM_TIMEOUT` | `90` | Seconds to wait for the AI |
+| `MAX_UPLOAD_MB` | `30` | Maximum size per PDF |
+| `DATA_DIR` | `./data` | Where the database and course files are stored |
+
+## API
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/health` | Backend health check |
-| POST | `/api/courses/upload` | Upload and analyze PDFs |
-| GET | `/api/courses` | List courses |
-| GET | `/api/courses/{cid}` | Get course details |
-| GET | `/api/courses/{cid}/knowledge-map` | Get course knowledge map |
-| DELETE | `/api/courses/{cid}` | Delete a course |
-| POST | `/api/courses/{cid}/diagnostic` | Start a diagnostic |
-| GET | `/api/diagnostics/{did}` | Get diagnostic |
-| POST | `/api/diagnostics/{did}/answer` | Submit a diagnostic answer |
-| GET | `/api/diagnostics/{did}/results` | Get diagnostic results |
-| POST | `/api/teaching-sessions` | Create a teaching session |
-| GET | `/api/teaching-sessions/{sid}` | Get teaching session |
-| POST | `/api/teaching-sessions/{sid}/advance` | Advance teaching stage |
-| POST | `/api/teaching-sessions/{sid}/check` | Check a student answer |
-| POST | `/api/exams/course/{cid}` | Generate an exam |
-| GET | `/api/exams/{eid}` | Get an exam |
-| POST | `/api/exams/{eid}/submit` | Submit an exam |
-| GET | `/api/exams/{eid}/results` | Get exam results |
-| GET | `/api/dashboard` | Get dashboard data |
+| GET | `/api/health` | Server status and AI mode |
+| GET | `/api/dashboard` | Progress across courses and "study next" |
+| POST | `/api/courses/upload` | Upload PDFs (multipart: `files`, optional `title`) |
+| GET | `/api/courses` | List courses with progress |
+| GET | `/api/courses/{id}` | Course, knowledge map, progress, files, quiz history, study plan |
+| DELETE | `/api/courses/{id}` | Delete a course and all its data |
+| GET / POST | `/api/courses/{id}/study-plan` | Latest study plan / make a new one |
+| POST | `/api/courses/{id}/diagnostic` | Start a knowledge check |
+| GET | `/api/diagnostics/{id}` | Questions, saved answers, results when finished |
+| POST | `/api/diagnostics/{id}/answer` | Save one answer |
+| POST | `/api/exams/course/{id}` | Create a practice exam (`{"count": 8}`) |
+| GET | `/api/exams/{id}` | Exam questions, results when submitted |
+| POST | `/api/exams/{id}/submit` | Submit all answers |
+| POST | `/api/teaching-sessions` | Start a lesson (`course_id`, `concept_id`) |
+| GET | `/api/teaching-sessions/{id}` | Lesson state |
+| POST | `/api/teaching-sessions/{id}/advance` | Go to the next step |
+| POST | `/api/teaching-sessions/{id}/check` | Answer the check question (`choice`) or save a `reflection` |
 
-For interactive API testing, use the Swagger documentation at `/docs`.
-
-## Building the Frontend
-
-To check the production build:
-
-```powershell
-cd frontend
-npm run build
-```
-
-To preview the production build:
-
-```powershell
-npm run preview
-```
-
-## Testing Workflow
-
-To test the complete student journey:
-
-1. Start the backend and frontend.
-2. Open ExamPilot in your browser.
-3. Upload a text-based PDF course.
-4. Verify that the course is extracted and analyzed.
-5. Inspect the generated knowledge map.
-6. Start a diagnostic and answer the questions.
-7. Review the diagnostic results.
-8. Start a personalized teaching session.
-9. Complete the teaching stages and verification questions.
-10. Generate and submit a practice exam.
-11. Review the exam results and dashboard.
-
-### PDF Requirements
-
-- Only PDF files are accepted.
-- Multiple PDFs can be uploaded together.
-- Maximum file size: 30 MB per file.
-- PDFs must contain extractable text.
-- Scanned PDFs requiring OCR are not currently supported.
-
-## Development Notes
-
-- Keep API keys on the backend.
-- Use the virtual environment for all Python commands.
-- Run npm commands from the `frontend/` directory.
-- Keep API routes focused on HTTP handling.
-- Put business logic in backend services.
-- Validate structured AI outputs.
-- Keep grading deterministic on the backend.
-- Use course content as the primary source for generated learning material.
+Correct answers never reach the browser before you answer.
 
 ## Troubleshooting
 
-### `ModuleNotFoundError: No module named 'sqlalchemy'`
-
-The wrong Python interpreter may be running.
-
-Activate the virtual environment:
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-Or run Python directly:
-
-```powershell
-& ".\.venv\Scripts\python.exe" -m pip install -r backend\requirements.txt
-```
-
-### `ModuleNotFoundError: No module named 'app'`
-
-Make sure your terminal is inside the `backend/` directory before running Uvicorn.
-
-```powershell
-cd backend
-python -m uvicorn app.main:app --reload
-```
-
-### `npm error Missing script: "dev"`
-
-Make sure you are inside `frontend/`, not the project root or `backend/`.
-
-```powershell
-cd frontend
-npm run dev
-```
-
-### Port already in use
-
-Stop the previous server with `Ctrl + C` before restarting it.
-
-### PDF upload errors
-
-Check that the file is a valid, text-based PDF and does not exceed the configured upload limit. Check the backend terminal for the corresponding error.
-
----
-
-**ExamPilot — Understand your course. Discover your weaknesses. Improve your learning.**
+- **"Can't reach the ExamPilot server"**: the backend is not running. Start it (Terminal 1).
+- **`ModuleNotFoundError`**: activate the virtual environment, and run uvicorn from the `backend` folder.
+- **"looks like a scanned PDF"**: install [Tesseract OCR](https://github.com/UB-Mannheim/tesseract/wiki) or upload a PDF whose text can be selected.
+- **"rate limit" or "too large"**: Groq's free tier allows a limited number of tokens per minute. Wait a minute, or lower `ANALYSIS_CONTEXT_CHARS`.
+- **Every request fails with `get_logger()` in the backend log**: an incompatible `opentelemetry-api` was installed. Run `pip install -r backend\requirements.txt` again (it pins a working version).

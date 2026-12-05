@@ -1,4 +1,4 @@
-﻿import re
+import re
 
 
 def chunk_pages(pages, max_chars=3800, overlap=450):

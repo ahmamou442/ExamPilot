@@ -1,8 +1,16 @@
+# Dependencies
 node_modules/
-frontend/dist/
+.venv/
 backend/.venv/
-backend/__pycache__/
+
+# Build output and caches
+frontend/dist/
+*.tsbuildinfo
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local data and secrets
 backend/data/
 backend/.env
 frontend/.env
-*.pyc

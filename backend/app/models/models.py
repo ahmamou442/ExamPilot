@@ -3,6 +3,15 @@ from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime, timezone
 from app.db.base import Base
 def now(): return datetime.now(timezone.utc)
+
+
+def iso(value):
+    """ISO time with a UTC offset (SQLite forgets the timezone, the browser needs it)."""
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.isoformat()
 class Course(Base):
     __tablename__="courses"
     id: Mapped[str]=mapped_column(String, primary_key=True)
