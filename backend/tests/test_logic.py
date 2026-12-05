@@ -175,3 +175,27 @@ def test_ai_questions_are_cleaned(monkeypatch):
     questions = asyncio.run(tutor.generate_questions("context", CONCEPTS, 2, "exam"))
     assert [q["correct_answer"] for q in questions] == ["B", "C"]
     assert [q["concept_id"] for q in questions] == ["Photosynthesis", "Cell division"]
+
+
+def test_streak_counts_days_in_a_row():
+    from datetime import date
+
+    from app.services.rewards_service import streak_length
+
+    today = date(2026, 12, 5)
+    assert streak_length(set(), today) == 0
+    assert streak_length({date(2026, 12, 5), date(2026, 12, 4), date(2026, 12, 3)}, today) == 3
+    # Nothing yet today: yesterday's streak still counts.
+    assert streak_length({date(2026, 12, 4), date(2026, 12, 3)}, today) == 2
+    # A missed day breaks the streak.
+    assert streak_length({date(2026, 12, 5), date(2026, 12, 3)}, today) == 1
+
+
+def test_offline_map_skips_code_and_document_structure():
+    from app.agents.analyst import _looks_like_heading
+
+    assert _looks_like_heading("Déréférencement")
+    assert _looks_like_heading("Le modèle TCP/IP")
+    for line in ["*p = 10; /* modifie x */", "int x = 42;", "Chapitre 1 — Mémoire et adresses",
+                 "Résumé", "Exercices", "Les pointeurs en C · page 2 / 5", "Objectifs du cours"]:
+        assert not _looks_like_heading(line), line

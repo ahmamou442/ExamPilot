@@ -150,3 +150,16 @@ export type DashboardCourse = {
 };
 
 export type Dashboard = Health & { courses: DashboardCourse[]; next_up: NextUpItem[] };
+
+export type Badge = { id: string; name: string; description: string; earned: boolean };
+
+export type Rewards = {
+  points: number;
+  level: number;
+  level_progress: number;
+  points_per_level: number;
+  streak_days: number;
+  lessons_passed: number;
+  concepts_understood: number;
+  badges: Badge[];
+};

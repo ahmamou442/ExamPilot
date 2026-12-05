@@ -6,17 +6,16 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { CourseCard } from '../components/CourseCard';
 import { Banner, ErrorState, LoadingState } from '../components/Feedback';
 import { MasteryBar, MasteryLegend, StatusBadge } from '../components/Mastery';
+import { RewardsPanel } from '../components/Rewards';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useResource } from '../hooks/useResource';
 import { useCourses } from '../lib/courses';
 import { greeting, learnPath, plural } from '../lib/format';
-import { useHealth } from '../lib/health';
 import type { CourseSummary, MasterySummary } from '../types';
 
 export function HomePage() {
   useDocumentTitle('Home');
   const { courses, loading, error, refresh } = useCourses();
-  const { health } = useHealth();
   const dashboard = useResource('dashboard', systemApi.dashboard);
   const [toDelete, setToDelete] = useState<CourseSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -72,14 +71,6 @@ export function HomePage() {
         )}
       </header>
 
-      {health?.demo_mode && (
-        <Banner tone="warning">
-          <strong>Demo mode.</strong> No AI key is configured, so questions and lessons are built from your PDF text only. Add{' '}
-          <code>GROQ_API_KEY</code> or <code>OPENAI_API_KEY</code> to <code>backend/.env</code> and restart the backend for the
-          full experience.
-        </Banner>
-      )}
-
       {courses.length === 0 ? (
         <Onboarding />
       ) : (
@@ -132,6 +123,8 @@ export function HomePage() {
               )}
             </div>
           </section>
+
+          <RewardsPanel />
 
           <section className="section" aria-labelledby="courses-heading">
             <div className="section-header">

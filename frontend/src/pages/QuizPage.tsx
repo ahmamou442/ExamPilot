@@ -236,7 +236,6 @@ function Quiz({ assessment, kind }: { assessment: Assessment; kind: AssessmentKi
             <span className="question-concept">{current.concept_id}</span>
             <span className="question-text">{current.question}</span>
           </legend>
-          {current.demo && <p className="demo-note">Demo question built from your course text (no AI key configured).</p>}
 
           <div className="options">
             {optionKeys.map((key) => {

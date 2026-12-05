@@ -38,14 +38,35 @@ async def analyze_course(title, chunks):
 # Demo mode (no AI key): build an approximate map from the PDF's headings.
 # ---------------------------------------------------------------------------
 
+STRUCTURE = re.compile(
+    r"^(chapitre|chapter|partie|part|section|unit|unité|module)\s+[\dIVX]+\b"
+    r"|^(résumé|summary|exercices?|exercises?|objectifs?( du cours)?|learning objectives|"
+    r"exemples?|examples?|erreur fréquente|à retenir|key points?|introduction|conclusion|"
+    r"sommaire|table des matières|contents|bibliographie|references)\b",
+    re.IGNORECASE,
+)
+SQL_START = re.compile(r"^(SELECT|FROM|WHERE|GROUP BY|ORDER BY|HAVING|CREATE|INSERT|UPDATE|DELETE|PRIMARY KEY|JOIN)\b")
+
+
+def _looks_like_code(line: str) -> bool:
+    """Lines of code: int *p = &x;  /* comment */  SELECT nom  CREATE TABLE t ("""
+    return bool(SQL_START.match(line) or re.search(r"[;{}=#]|/\*|\*/|\($", line))
+
+
 def _looks_like_heading(line: str) -> bool:
     line = line.strip()
     if not 3 <= len(line) <= 70:
         return False
-    if line.endswith((".", ",", ";", ":")) or line[0].islower():
+    if line.endswith((".", ",", ";", ":", "?")) or line[0].islower():
         return False
     letters = [c for c in line if c.isalpha()]
     if len(letters) < 3 or len(line.split()) > 9:
+        return False
+    # Code, subtitles (Module · Year) and page footers (Course · page 2 / 5).
+    if _looks_like_code(line) or " · " in line or re.search(r"\bpage\s*\d", line, re.IGNORECASE):
+        return False
+    # Structure of the document, not concepts: chapters, summaries, exercises...
+    if STRUCTURE.match(line):
         return False
     # Skip page numbers, dates and similar noise.
     return not re.fullmatch(r"[\d\W]+", line)
@@ -65,6 +86,10 @@ def demo_analysis(title, chunks):
         lines = [line.strip() for line in chunk["text"].splitlines() if line.strip()]
         for index, line in enumerate(lines):
             if not _looks_like_heading(line) or line.lower() in seen:
+                continue
+            # A real heading is followed by a paragraph, not by a table cell or code.
+            following = lines[index + 1] if index + 1 < len(lines) else ""
+            if len(following) < 40 or _looks_like_code(following):
                 continue
             body = " ".join(lines[index + 1:index + 6])
             if len(body) < 40:
@@ -111,6 +136,6 @@ def demo_analysis(title, chunks):
 
     return {
         "title": title,
-        "description": "Built in demo mode from the headings of your PDF. Add an AI key in backend/.env for a full analysis.",
+        "description": "Built from the headings of your PDF.",
         "chapters": chapters,
     }

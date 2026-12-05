@@ -4,6 +4,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useCourses } from '../lib/courses';
 import { AiStatusPill, ThemeToggle } from './AppStatus';
 import { LogoMark } from './Logo';
+import { SidebarRewards } from './Rewards';
 import { understoodPercent } from './Mastery';
 
 /** Main layout: sidebar with navigation and the course list. */
@@ -90,6 +91,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </ul>
           )}
         </div>
+
+        <SidebarRewards />
 
         <div className="sidebar-footer">
           <AiStatusPill />

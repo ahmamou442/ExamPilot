@@ -2,7 +2,7 @@ import { Moon, Sun } from 'lucide-react';
 import { useHealth } from '../lib/health';
 import { useTheme } from '../hooks/useTheme';
 
-/** Small pill showing whether the backend is online and AI is configured. */
+/** Small pill showing whether the backend is online and which AI it uses. */
 export function AiStatusPill() {
   const { health, offline } = useHealth();
 
@@ -18,9 +18,7 @@ export function AiStatusPill() {
     label = `AI on · ${health.provider === 'groq' ? 'Groq' : 'OpenAI'}`;
     title = `Using ${health.model}.`;
   } else if (health) {
-    tone = 'demo';
-    label = 'Demo mode';
-    title = 'No AI key configured. Add GROQ_API_KEY or OPENAI_API_KEY to backend/.env.';
+    return null;
   }
 
   return (

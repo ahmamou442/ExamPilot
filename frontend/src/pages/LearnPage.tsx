@@ -301,7 +301,7 @@ export function LearnPage() {
             {busy === 'answer' && <p className="muted">Checking…</p>}
             {result && (
               <div className={`check-feedback ${result.correct ? 'good' : 'bad'}`} role="status">
-                <strong>{result.correct ? 'Correct. This concept is now marked as understood.' : `Not quite. The answer is ${result.correct_answer}.`}</strong>
+                <strong>{result.correct ? 'Correct. This concept is now marked as understood. +50 points!' : `Not quite. The answer is ${result.correct_answer}.`}</strong>
                 {result.explanation && <p>{result.explanation}</p>}
               </div>
             )}

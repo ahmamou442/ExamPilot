@@ -6,6 +6,7 @@ from app.db.session import get_db
 from app.models.models import Course, Diagnostic, Exam
 from app.services.concepts import concept_id, flatten_concepts, load_knowledge
 from app.services.mastery_service import mastery_map, summarize
+from app.services.rewards_service import compute_rewards
 
 router = APIRouter(tags=["dashboard"])
 
@@ -25,6 +26,12 @@ def ai_status():
 @router.get("/health")
 def health():
     return ai_status()
+
+
+@router.get("/rewards")
+def rewards(db: Session = Depends(get_db)):
+    """Points, level, daily streak and badges earned so far."""
+    return compute_rewards(db)
 
 
 @router.get("/dashboard")

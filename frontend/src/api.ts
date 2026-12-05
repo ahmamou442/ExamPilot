@@ -6,6 +6,7 @@ import type {
   Dashboard,
   Health,
   QuizResult,
+  Rewards,
   StudyPlan,
   TeachingSession,
 } from './types';
@@ -79,6 +80,7 @@ export function errorMessage(error: unknown, fallback = 'Something went wrong. T
 export const systemApi = {
   health: () => api<Health>('/health'),
   dashboard: () => api<Dashboard>('/dashboard'),
+  rewards: () => api<Rewards>('/rewards'),
 };
 
 export const coursesApi = {

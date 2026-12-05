@@ -155,6 +155,25 @@ def test_course_without_concepts_cannot_be_quizzed():
     client.delete(f"/api/courses/{cid}")
 
 
+def test_rewards_follow_progress(course):
+    before = client.get("/api/rewards").json()
+    lesson = client.post("/api/teaching-sessions", json={"course_id": course["id"], "concept_id": "Mitosis"}).json()
+    for _ in range(3):
+        lesson = client.post(f"/api/teaching-sessions/{lesson['id']}/advance").json()
+    choice = next(iter(lesson["check_question"]["options"]))
+    passed = client.post(f"/api/teaching-sessions/{lesson['id']}/check", json={"choice": choice}).json()["check_result"]["correct"]
+
+    after = client.get("/api/rewards").json()
+    badges = {badge["id"]: badge["earned"] for badge in after["badges"]}
+    assert badges["lesson_learned"] == (after["lessons_passed"] > 0)
+    assert after["points"] >= after["lessons_passed"] * 50 + after["concepts_understood"] * 25
+    assert after["level"] == after["points"] // after["points_per_level"] + 1
+    assert after["streak_days"] >= 1  # studied today
+    if passed:
+        assert after["points"] >= before["points"]
+
+
 def test_delete_removes_everything(course):
     assert client.delete(f"/api/courses/{course['id']}").json() == {"deleted": True}
     assert client.get(f"/api/courses/{course['id']}").status_code == 404
+

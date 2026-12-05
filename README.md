@@ -19,9 +19,10 @@ knows what you should study next.
 | **Progress** | Every concept is *Understood*, *Shaky*, *Needs work* or *Not started*, based on your recent answers. |
 | **Study plan** | A short, prioritised to-do list built from your results. |
 | **Study next** | The home page suggests the concepts that need the most work, across all courses. |
+| **Rewards** | Points, levels, a daily streak and six badges, so students want to come back. |
 
 Also: light and dark theme, keyboard shortcuts in quizzes (A–D or 1–4, Enter, arrows),
-works on phones, and a demo mode that runs without any AI key.
+and works on phones.
 
 ## Tech stack
 
@@ -73,21 +74,15 @@ python -m pip install -r backend\requirements.txt
 If PowerShell blocks the activation script, run
 `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` and try again.
 
-### 2. AI key (optional but recommended)
+### 2. OpenAI key
 
-Copy `backend\.env.example` to `backend\.env` and add **one** key:
+Copy `backend\.env.example` to `backend\.env` and add your OpenAI key:
 
 ```env
-# Free: https://console.groq.com/keys
-GROQ_API_KEY=gsk_...
-
-# or OpenAI (also improves search)
 OPENAI_API_KEY=sk-...
 ```
 
-Without a key ExamPilot runs in **demo mode**: the knowledge map comes from your
-PDF's headings and quizzes use the definitions from your course. It works, but the
-AI version is much better. Check that your key works with:
+Check that your key works with:
 
 ```powershell
 cd backend
@@ -139,7 +134,7 @@ docker compose up --build
 cd frontend; npm run build
 ```
 
-The backend tests run offline in demo mode: they upload a generated PDF and go
+The backend tests run offline, without an AI key: they upload a generated PDF and go
 through the knowledge check, practice exam, lesson, study plan and delete.
 
 ## Settings (`backend/.env`)
